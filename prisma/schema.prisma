@@ -1,0 +1,168 @@
+// Prisma 7 uses the `prisma-client` generator by default.
+// `output` is mandatory and the client is generated into application source,
+// not into node_modules. It also does NOT load .env at runtime.
+generator client {
+  provider     = "prisma-client"
+  output       = "../lib/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Lifecycle
+// ─────────────────────────────────────────────────────────────
+
+/// Mirrors the pipeline stages in worker/processors/renderVideo.ts.
+enum VideoStatus {
+  /// Row created by POST /api/video, not yet pushed to BullMQ.
+  DRAFT
+  /// Pushed to BullMQ, waiting for a worker.
+  QUEUED
+  /// ElevenLabs text-to-speech with character timestamps.
+  SYNTHESIZING
+  /// Character alignment -> Thai word timestamps via Intl.Segmenter.
+  SEGMENTING
+  /// Audio and images uploaded to S3.
+  UPLOADING
+  /// renderMediaOnLambda() dispatched, getRenderProgress() polling every 2s.
+  RENDERING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// ─────────────────────────────────────────────────────────────
+// Models
+// ─────────────────────────────────────────────────────────────
+
+model VideoJob {
+  id String @id @default(cuid())
+
+  // ── Request ──
+  title    String
+  script   String @db.Text
+  /// BCP-47 tag fed to Intl.Segmenter for word splitting. Thai by default.
+  language String @default("th")
+  voiceId  String
+  modelId  String @default("eleven_multilingual_v2")
+
+  // ── Composition metadata ──
+  /// Must match the <Composition id> registered in remotion/Root.tsx.
+  compositionId String @default("MainVideo")
+  fps           Int    @default(30)
+  width         Int    @default(1080)
+  height        Int    @default(1920)
+  /// Derived in calculateMetadata() from the last word timestamp.
+  /// Null until SEGMENTING completes.
+  durationInFrames Int?
+
+  // ── Lifecycle ──
+  status     VideoStatus @default(DRAFT)
+  /// Human-readable detail for the dashboard, e.g. "rendering chunk 4/12".
+  statusText String?
+  /// 0..1, taken from getRenderProgress().overallProgress.
+  progress   Float       @default(0)
+
+  // ── Queue ──
+  /// BullMQ job id. Unique so a retry cannot fan out into duplicate renders.
+  queueJobId String? @unique
+  /// Caller-supplied key to make POST /api/video idempotent.
+  idempotencyKey String? @unique
+  attempts   Int     @default(0)
+
+  // ── Audio (ElevenLabs -> S3) ──
+  audioUrl             String?
+  audioS3Key           String?
+  audioDurationSeconds Float?
+
+  /// Raw character-level alignment from ElevenLabs:
+  /// { characters: string[], character_start_times_seconds: number[],
+  ///   character_end_times_seconds: number[] }
+  /// Kept so subtitles can be re-segmented without paying for TTS again.
+  characterAlignment Json?
+
+  /// Word-level timestamps derived from characterAlignment, in the exact
+  /// shape consumed by the Remotion composition:
+  /// { word: string, startSeconds: number, endSeconds: number }[]
+  wordTimestamps Json?
+
+  /// Verbatim inputProps payload handed to renderMediaOnLambda(),
+  /// snapshotted for reproducible re-renders and debugging.
+  inputProps Json?
+
+  // ── Remotion Lambda ──
+  renderId          String?
+  bucketName        String?
+  region            String?
+  functionName      String?
+  /// Output of `remotion lambda sites create`.
+  serveUrl          String?
+  outputUrl         String?
+  /// Capped at ~2.1 GB, far above any vertical short.
+  outputSizeInBytes Int?
+  /// getRenderProgress().costs.accruedSoFar
+  costInUsd         Float?
+  framesRendered    Int?
+
+  // ── Failure ──
+  errorMessage String? @db.Text
+  errorStack   String? @db.Text
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  queuedAt        DateTime?
+  renderStartedAt DateTime?
+  completedAt     DateTime?
+
+  images ImageAsset[]
+  events JobEvent[]
+
+  @@index([status, createdAt])
+  @@index([renderId])
+}
+
+/// One still image and the window it occupies in the timeline.
+/// Timing lives here rather than being split evenly at render time, so the
+/// composition stays a pure function of inputProps.
+model ImageAsset {
+  id String @id @default(cuid())
+
+  videoJobId String
+  videoJob   VideoJob @relation(fields: [videoJobId], references: [id], onDelete: Cascade)
+
+  /// Render order, 0-based.
+  order        Int
+  url          String
+  s3Key        String?
+  startSeconds Float
+  endSeconds   Float
+  /// Prompt or stock reference the image came from, for auditing.
+  sourcePrompt String? @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@unique([videoJobId, order])
+  @@index([videoJobId])
+}
+
+/// Append-only transition log. Lets the dashboard show how a job reached
+/// FAILED without overwriting the previous status on VideoJob.
+model JobEvent {
+  id String @id @default(cuid())
+
+  videoJobId String
+  videoJob   VideoJob @relation(fields: [videoJobId], references: [id], onDelete: Cascade)
+
+  status  VideoStatus
+  message String?     @db.Text
+  /// Arbitrary step detail: ElevenLabs request id, Lambda render id, poll snapshot.
+  payload Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([videoJobId, createdAt])
+}
