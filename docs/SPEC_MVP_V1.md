@@ -129,7 +129,13 @@ gybyte/
 ├── docker-compose.yml          # postgres:17, redis:7, minio, migrate (profile tools)
 ├── Makefile                    # up, migrate-up, seed, api, worker, web, build, lint
 ├── .env.example
-├── docs/SPEC_MVP_V1.md
+├── AGENT.md                    # จุดเริ่มต้นสำหรับคน/agent: ลำดับการอ่านและกฎ
+├── docs/
+│   ├── SPEC_MVP_V1.md          # เอกสารนี้ (เจตนาและกติกา)
+│   ├── PROJECT_CONTEXT.md      # สิ่งที่มีอยู่จริง + feature index + known gaps
+│   ├── DOMAIN_MAP.md           # ตาราง/route/job/Redis key ต่อ domain
+│   ├── DEVELOPMENT.md          # วิธีรันและตรวจสอบ
+│   └── features/               # เอกสารรายฟีเจอร์ (ตรงกับโค้ด)
 ├── apps/api/                   # Go module github.com/iYok2000/gybyte/apps/api
 │   ├── cmd/api/                # HTTP server
 │   ├── cmd/worker/             # asynq worker

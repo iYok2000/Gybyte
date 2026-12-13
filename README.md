@@ -1,7 +1,16 @@
 # Gybyte · Village Fee & Slip Reconciliation (MVP v1)
 
 ระบบกระทบยอดค่าส่วนกลางหมู่บ้านจากสลิปที่ลูกบ้านส่งในกลุ่ม LINE เดิม แบบ multi-tenant
-สเปกทั้งหมดอยู่ที่ [docs/SPEC_MVP_V1.md](docs/SPEC_MVP_V1.md)
+## เอกสาร
+
+| ไฟล์ | ใช้เมื่อ |
+|---|---|
+| [AGENT.md](AGENT.md) | อ่านก่อนเริ่มงานทุกครั้ง: ลำดับการอ่าน, กฎ, สิ่งที่ต้องถามก่อนทำ |
+| [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) | ภาพรวม stack, รายการฟีเจอร์และสถานะ, ช่องโหว่ที่รู้อยู่ |
+| [docs/DOMAIN_MAP.md](docs/DOMAIN_MAP.md) | ตาราง, route, job, Redis key แต่ละ domain เป็นของใคร |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | วิธีรัน, ตรวจสอบ, ทดสอบ E2E ด้วย mock, env ทั้งหมด |
+| [docs/features/](docs/features/) | รายละเอียดแต่ละฟีเจอร์: ไฟล์, API, flow, business rule, gap |
+| [docs/SPEC_MVP_V1.md](docs/SPEC_MVP_V1.md) | สเปกผลิตภัณฑ์และกติกาที่ล็อกไว้ (ภาษาไทย) |
 
 | Path | คืออะไร |
 |---|---|
