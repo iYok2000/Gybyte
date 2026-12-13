@@ -1,0 +1,19 @@
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS quota_usages;
+DROP TABLE IF EXISTS payment_allocations;
+DROP TABLE IF EXISTS monthly_dues;
+DROP TABLE IF EXISTS slip_transactions;
+DROP TABLE IF EXISTS house_aliases;
+DROP TABLE IF EXISTS houses;
+DROP TABLE IF EXISTS fee_schedules;
+DROP TABLE IF EXISTS webhook_events;
+DROP TABLE IF EXISTS line_groups;
+DROP TABLE IF EXISTS line_channels;
+DROP TABLE IF EXISTS village_bank_accounts;
+DROP TABLE IF EXISTS village_members;
+DROP TABLE IF EXISTS villages;
+DROP TABLE IF EXISTS user_sessions;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS organizations;
+DROP FUNCTION IF EXISTS set_updated_at();
+-- citext is left installed; other schemas may depend on it.
